@@ -104,11 +104,12 @@ docker compose exec -T web python manage.py test     # must pass, needs no inter
 
 ## Status
 - Sprint 4 (privacy / GDPR): Done.
-- Sprint 5 (web UI, Nuri): W-01 to W-08 done.
-- Sprint 6 (CI + Railway): In progress – step 1 GitHub Actions CI (`tests.yml`) done (#35); step 2
+- Sprint 5 (web UI, Nuri): Done – W-01 to W-08.
+- Sprint 6 (CI + Railway): Done – step 1 GitHub Actions CI (`tests.yml`) done (#35); step 2
   Railway preparation done (#39: browser-free image, production settings, SendGrid HTTP backend, staff
   deployment check page, `docs/deploy-railway.md`). Railway is run by Iceberg from
   `yemrealtanay/mercury-ward` (we push our `main` there as `develop`; Iceberg merges to `main`).
+  - Shown live at the showcase on 21 December 2026; the `railway.json` item is open under Follow-up.
 - Release preparation (#53 to #60): Done, see below.
 - Showcase: held on 21 December 2026.
 - Sprint 7: S7-01 branch protection on `main` and this file's update.
