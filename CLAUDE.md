@@ -25,8 +25,13 @@ the repo; the rules below are the ones that matter in code. Design docs: `docs/s
   - CI must be green before a PR is merged (`.github/workflows/tests.yml`).
   - Before merging a PR run `gh pr checks <no>`. If not every check is `pass` (fail, pending,
     or no checks at all), do NOT merge: stop and ask. Never use `--admin` or any option that
-    skips checks. (The repo is private on the free plan, so GitHub branch protection is not
-    available; this rule replaces it. Do not try to set up branch protection.)
+    skips checks.
+  - `main` is protected by GitHub branch protection (since 2026-12-22): the checks `test` and
+    `test-browserless` must pass, every change needs a PR (0 approvals), force pushes and
+    deleting `main` are blocked, and admins are included. It is an extra safeguard and does not
+    replace the rules above. If a job in `tests.yml` is renamed, the required check names must
+    be changed too, or no PR can be merged.
+  - Never change or remove the branch protection settings without Göktuğ's explicit OK.
 - Sync to Iceberg: Iceberg's public repo (remote `iceberg`, `yemrealtanay/mercury-ward`) is the
   publication repo. After every merge to `main`, once CI on `main` is green, run
   `git push iceberg main:develop`. If the push is rejected, NEVER use `--force`: stop and ask.
@@ -90,20 +95,23 @@ docker compose exec -T web python manage.py test     # must pass, needs no inter
   user-visible text (web UI, reports, e-mails, explanations, README, docs). Code identifiers,
   the `mercuryward/` package, environment variable names, the User-Agent product token and
   URLs keep `mercuryward` / `Mercuryward`.
-- CVE data is local; a scan makes no request to an outside service to match versions. The data
-  in the repo is seed data; run `manage.py update_cve_data` before release
-  (`scanners/data/cve/README.md`).
+- CVE data is local; a scan makes no request to an outside service to match versions. The repo
+  holds the full data since #56 (`seed_data: false`, generated 2026-12-09); refresh it with
+  `manage.py update_cve_data` (`scanners/data/cve/README.md`).
 - The only browser scanner that clicks is privacy-consent: cookie-banner buttons only, at most
   2 clicks, never a form or a link. The canary method uses fake values only (`example.invalid`
   addresses, `07700 900` phone numbers).
 
 ## Status
 - Sprint 4 (privacy / GDPR): Done.
-- Sprint 5 (web UI, Nuri): In progress – W-01 to W-04 done; W-05, W-06, W-07 next.
-- Sprint 6 (CI + Railway): In progress – step 1 GitHub Actions CI (`tests.yml`) done; step 2
-  Railway preparation (browser-free image, production settings, SendGrid HTTP backend, staff
+- Sprint 5 (web UI, Nuri): W-01 to W-08 done.
+- Sprint 6 (CI + Railway): In progress – step 1 GitHub Actions CI (`tests.yml`) done (#35); step 2
+  Railway preparation done (#39: browser-free image, production settings, SendGrid HTTP backend, staff
   deployment check page, `docs/deploy-railway.md`). Railway is run by Iceberg from
   `yemrealtanay/mercury-ward` (we push our `main` there as `develop`; Iceberg merges to `main`).
+- Release preparation (#53 to #60): Done, see below.
+- Showcase: held on 21 December 2026.
+- Sprint 7: S7-01 branch protection on `main` and this file's update.
 - Next tasks: to be decided by Göktuğ.
 
 ## Follow-up (open)
@@ -111,29 +119,42 @@ docker compose exec -T web python manage.py test     # must pass, needs no inter
 - "Discovered assets" section in the report for asset-discovery.
 - The server version shows up in both an http-headers and a software-versions finding; merge
   them in the report.
-- Before release: real data with `update_cve_data`, and check the seed end-of-life dates.
+- PHP 8.2 security support ends 2026-12-31: add it to the end-of-life list after that date
+  (the scanner reports a branch as soon as it is listed; there is no date check).
 - Railway: Chromium runs there with its full sandbox (each replica is its own VM, user
   namespaces and seccomp are active), so the three browser scanners run. The worker uses the
   full image (`MW_IMAGE_VARIANT=full`) with `BROWSER_SCANS=local`; details and the sandbox
   check are in `docs/deploy-railway.md`, "Browser checks on Railway". Chromium is never run
   with `--no-sandbox`.
 - Railway stops reading `railway.json` on 2027-01-01 (config as code is deprecated, new
-  services cannot use it). Iceberg enters the values in the service settings; optional
-  follow-up: `.railway/railway.ts` (Railway's Infrastructure as Code).
+  services cannot use it). Iceberg entered the web service's values in the Railway Settings on
+  2026-12-22. Close this item once the next deploy is confirmed to have gone through without
+  problems. Optional, separate: `.railway/railway.ts` (Railway's Infrastructure as Code).
 - Client address on Railway: measure with `/ops/client-ip/` (DIAG_CLIENT_IP_ENABLED), then set
   `WEB_TRUSTED_PROXY_HOPS`; Railway documents only `X-Real-IP`, so `clientip.py` may need it.
-- CMP selectors, the tracker catalogue and the session-cookie list are seed data; check them
-  against vendor documentation before release.
+- Consent banners and trackers were checked against vendor documentation in #57, but
+  `seed_data` stays `true` on purpose (15 CMPs and 38 tools are not complete coverage). Not
+  verified: Quantcast/InMobi, Osano, the Borlabs buttons, Civic v9. Missing: the own banners of
+  Wix, Squarespace and Shopify.
 - Parallel test runs clash when they share the same test database; in CI and parallel sessions
   give each run its own database name via `DATABASE_URL`.
-- For W-05: per-site request/scan limit (stop DoS by repeated scans of the same target), move
-  the limits to Redis, make the 90-day retention cover `ReportFile` PDFs too, rate-limit admin
-  login, limit "web person" emails to the same recipient.
+
+## Release preparation (December 2026)
+- Done: free check scope (three areas: certificate, SPF/DMARC, cookies and consent), one severity
+  scale, e-mail checks on a CNAME (#53) · read-only admin list of free check requests (#54) ·
+  admin shows staff no report content, scan pages read-only (#55) · full CVE data;
+  end-of-life dates checked against vendor pages, a few could not be confirmed (#56) · privacy data: consent banners, trackers, necessary
+  cookies, ONS first names (#57) · confirmation e-mail names the three free areas (#58) · report
+  wording: missing SPF with enforced DMARC, technical coverage split, scope comma (#59) · `www`
+  and the bare domain redirect to `PUBLIC_SITE_URL` (#60).
 
 ## Sprint 5
 - Web UI (Nuri). Done: W-01 web interface skeleton (#17) · W-02 domains, quick passive check
   and verification panel (#27) · W-03 start checks, scan list and scan page (#28) · W-04 reports
-  page, HTML reports and PDFs made in the worker (#29). Next: W-05, W-06, W-07.
+  page, HTML reports and PDFs made in the worker (#29) · W-05 Redis limits, scan and login
+  limits, 90-day retention, audit log page (#34) · W-06 weekly/monthly passive monitoring (#36) ·
+  W-07 automatic re-checks of pending verifications (#37) · W-08 plain interface and live
+  status (#46).
 
 ## Sprint 4
 - Done: S4-01 privacy-trackers + sandboxed browser layer (#24) · S4-02 privacy-consent +
